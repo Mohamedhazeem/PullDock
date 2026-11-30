@@ -43,7 +43,7 @@ jobs:
           # -q + --skip-preview keep it non-interactive. zsp exits non-zero when
           # the version is already published or the release is unchanged; both are
           # expected no-ops for a re-run, so treat them as success (idempotent CI).
-          out="$(/tmp/zsp publish -q --skip-preview --no-color || true)"
+          out="$(/tmp/zsp publish -q --skip-preview --no-color 2>&1 || true)"
           echo "$out"
           if echo "$out" | grep -q '"ok":true'; then
             exit 0
