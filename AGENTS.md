@@ -486,3 +486,51 @@ Hard rules:
 - Any exception to the pinned/validated distribution policy requires an approved ADR,
   security review, integrity verification, compatibility testing, and a
   distribution-policy assessment.
+
+---
+
+## 18. Distribution and Publishing
+
+PullDock is distributed outside Google Play. The source of truth is the signed APKs
+attached to [GitHub Releases](https://github.com/Mohamedhazeem/PullDock/releases)
+(`pulldock-{arm64-v8a,x86_64,universal}-release.apk`, signed with `release.keystore`).
+All other channels derive from those artifacts; never rebuild APKs for a channel with a
+different key.
+
+### 18.1 Channels
+
+- **Obtainium** (no gatekeeper): tracks the GitHub repo directly. Users add
+  `https://github.com/Mohamedhazeem/PullDock` or tap the badge in `README.md`
+  (`assets/graphics/badge_obtainium.png`, deep link `obtainium://add/…`). No release
+  action needed beyond publishing a GitHub release.
+- **Own F-Droid repo** (covers F-Droid, Droid-ify, Neo Store): a signed F-Droid
+  simple binary repo published to the `gh-pages` branch under `repo/`, served at
+  `https://mohamedhazeem.github.io/PullDock/repo`. Config in `fdroid/`, generator
+  `scripts/ci/build-fdroid-repo.sh`, workflow `.github/workflows/fdroid-repo.yml`.
+  The workflow downloads the **signed arm64 APK** from a release (arm64 only — the
+  148 MB universal APK exceeds GitHub's 100 MB push limit) and publishes the index.
+  The repo signing key is separate from `release.keystore`; its secrets are
+  `FDROID_KEYSTORE_B64`, `FDROID_KEYSTORE_PASSWORD`, `FDROID_KEY_PASSWORD`.
+- **Zapstore** (Nostr): `zapstore.yaml` at the repo root + `zsp` (v2.x). The nsec
+  publisher key lives in gitignored `.env` (`SIGN_WITH`). The one-time C1 certificate
+  link (keystore ↔ Nostr pubkey) is done once via the `zsp` wizard; afterwards each
+  release is `zsp publish` (optionally in CI with `SIGN_WITH` from secrets).
+
+### 18.2 Release checklist
+
+1. Bump `versionCode`/`versionName` in `app/build.gradle.kts` (versionCode MUST
+   increase forever — F-Droid, Obtainium, Zapstore all key off it).
+2. Build and sign: `./gradlew :app:assembleRelease` (needs `keystore.properties`).
+3. Create the GitHub release with the three APKs; `gh release upload … --clobber` to
+   replace assets on an existing tag.
+4. F-Droid repo auto-publishes on `release: published` (or run the workflow manually
+   with the tag).
+5. Zapstore: `zsp publish` (one-time wizard only for a new signing certificate).
+
+### 18.3 Hard rules
+
+- Never commit signing keys, keystores, `.env`, or nsec values (all gitignored).
+- Keep the app signing key and the F-Droid repo signing key distinct.
+- Do not enable 32-bit ABIs; distribution is 64-bit only (FR-076).
+- `applicationId` (`com.pulldock`) is permanent — renaming means new listings
+  everywhere.

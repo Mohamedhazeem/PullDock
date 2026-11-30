@@ -14,6 +14,11 @@ Grab the latest signed APK from **[GitHub Releases](https://github.com/Mohamedha
 
 **Obtainium:** tap the badge above (or add `https://github.com/Mohamedhazeem/PullDock` in Obtainium) to install and get update notifications straight from GitHub Releases.
 
+**F-Droid / Droid-ify / Neo Store:** add this repository in the client —
+`https://mohamedhazeem.github.io/PullDock/repo` (arm64 build; signed by the PullDock repo key).
+
+**Zapstore:** search for **PullDock** in Zapstore, or publish/track via the Nostr listing.
+
 | APK | Use it for |
 | --- | --- |
 | `pulldock-arm64-v8a-release.apk` | Most phones (recommended) |
