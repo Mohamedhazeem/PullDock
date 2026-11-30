@@ -40,6 +40,17 @@ jobs:
         run: |
           set -euo pipefail
           test -n "$SIGN_WITH"
-          # -q + --skip-preview keep it non-interactive; the relay lists or
-          # refuses the release after it reads the APK.
-          /tmp/zsp publish -q --skip-preview --no-color
+          # -q + --skip-preview keep it non-interactive. zsp exits non-zero when
+          # the version is already published or the release is unchanged; both are
+          # expected no-ops for a re-run, so treat them as success (idempotent CI).
+          out="$(/tmp/zsp publish -q --skip-preview --no-color || true)"
+          echo "$out"
+          if echo "$out" | grep -q '"ok":true'; then
+            exit 0
+          fi
+          if echo "$out" | grep -qE 'release_already_published|no new APKs'; then
+            echo "Zapstore already up to date for this release."
+            exit 0
+          fi
+          echo "Zapstore publish failed." >&2
+          exit 1
