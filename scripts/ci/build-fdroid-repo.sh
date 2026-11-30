@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Build a signed F-Droid simple binary repo from a directory of APKs.
 #
-# Runs inside the official fdroidserver image (registry.gitlab.com/fdroid/fdroidserver),
-# which bundles fdroid + apksigner + zipalign + aapt. It can also run locally if
-# `fdroid` (pip install fdroidserver) and the Android build-tools are on PATH.
+# Writes config.yml (repo URL + keystore + passwords from env), then generates and
+# signs the index with the `fdroid` CLI (fdroidserver). Requires apksigner/zipalign/
+# aapt on PATH (Android build-tools) and ANDROID_HOME/ANDROID_SDK_ROOT set.
 #
 # Usage: build-fdroid-repo.sh <repo_dir> <keystore_path>
 # Required env: FDROID_REPO_URL, FDROID_REPO_TITLE,
@@ -17,37 +17,30 @@ KEYSTORE="${2:?keystore path required}"
 : "${FDROID_KEYSTORE_PASSWORD:?FDROID_KEYSTORE_PASSWORD required}"
 : "${FDROID_KEY_PASSWORD:?FDROID_KEY_PASSWORD required}"
 
-if [ ! -d "$REPO_DIR" ]; then
-  echo "repo dir not found: $REPO_DIR" >&2
-  exit 1
-fi
-if [ ! -f "$KEYSTORE" ]; then
-  echo "keystore not found: $KEYSTORE" >&2
-  exit 1
-fi
+[ -d "$REPO_DIR" ] || { echo "repo dir not found: $REPO_DIR" >&2; exit 1; }
+[ -f "$KEYSTORE" ] || { echo "keystore not found: $KEYSTORE" >&2; exit 1; }
 
 shopt -s nullglob
 apks=("$REPO_DIR"/*.apk)
-if [ ${#apks[@]} -eq 0 ]; then
-  echo "no APKs found in $REPO_DIR" >&2
-  exit 1
-fi
+[ ${#apks[@]} -gt 0 ] || { echo "no APKs found in $REPO_DIR" >&2; exit 1; }
 
 cd "$REPO_DIR"
 
-# 1) init config + keystore wiring (keystore itself is supplied, not generated).
-fdroid init \
-  --keystore "$KEYSTORE" \
-  --keystorepass "$FDROID_KEYSTORE_PASSWORD" \
-  --keypass "$FDROID_KEY_PASSWORD" \
-  --repo-url "$FDROID_REPO_URL"
-
-# 2) set title/description (init does not set these from flags on all versions).
-cat >> config.yml <<EOF
+# The repo signing key alias is "fdroidrepo" (see generate-fdroid-keystore.sh),
+# which is also fdroid's default, so no keyalias override is needed.
+cat > config.yml <<EOF
+repo_url: "$FDROID_REPO_URL"
 repo_title: "$FDROID_REPO_TITLE"
+repo_description: |
+  PullDock is a native Android app for managing authorized media downloads and
+  BitTorrent transfers in one queue. For content you own or have permission to
+  download.
+keystore: "$KEYSTORE"
+keystorepass: "$FDROID_KEYSTORE_PASSWORD"
+keypass: "$FDROID_KEY_PASSWORD"
 EOF
 
-# 3) create a fresh index config from the APKs present, then sign it.
+# Create a fresh index config from the APKs present, then sign it into index-v1.jar.
 fdroid update -c
 fdroid update
 
