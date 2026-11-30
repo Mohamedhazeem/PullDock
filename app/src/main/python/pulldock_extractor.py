@@ -629,9 +629,10 @@ def _download_direct(media_url, output_path, referer=None):
     if _reject_if_junk(part_path) is not None:
         _safe_remove(part_path)
         return json.dumps({"error": "SNIFF_FAILED"})
-    if not _has_audio(part_path):
-        _safe_remove(part_path)
-        return json.dumps({"error": "NO_AUDIO"})
+    # A real, non-junk media file is a valid download even with no audio track: X serves
+    # GIFs as silent MP4 (video-only), and silent videos are legitimate media. The junk
+    # guard above already rejects HTML/error/tiny payloads, so never fail here just
+    # because the file has no audio.
     try:
         os.replace(part_path, output_path)
     except OSError as exc:
@@ -848,7 +849,7 @@ def download_muxed(url, video_format_id, audio_format_id, video_path, audio_path
 
 
 def download(url, format_id, output_path, height=0):
-    """Download a format and verify the result actually contains audio."""
+    """Download a format, preferring a muxed audio+video result but accepting video-only."""
     # Fallback-layer synthetic ids carry the real media URL (ADR-0013).
     if format_id.startswith("sniff-hls:"):
         return _download_hls(format_id[len("sniff-hls:"):], output_path, referer=url)
@@ -887,8 +888,13 @@ def download(url, format_id, output_path, height=0):
             path = _download_format(url, fallback, output_path)
         if path and _has_audio(path):
             return json.dumps({"path": path, "bytes": os.path.getsize(path)})
-        # yt-dlp produced nothing usable (or no audio) — often a bogus "Unknown" format
-        # that resolves to an HTML page or an HLS manifest. Fall back to the sniffer.
+        # No audio track after the muxed retry. A real, non-junk media file is still a
+        # valid download (e.g. an X GIF is a silent MP4), so accept it instead of failing
+        # the whole task. _download_format already discarded HTML/tiny junk payloads.
+        if path and _reject_if_junk(path) is None:
+            return json.dumps({"path": path, "bytes": os.path.getsize(path)})
+        # yt-dlp produced nothing usable — often a bogus "Unknown" format that resolves
+        # to an HTML page or an HLS manifest. Fall back to the sniffer.
         if path:
             _safe_remove(path)
         sniffed = _sniff(url)
