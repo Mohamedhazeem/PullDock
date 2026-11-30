@@ -26,8 +26,7 @@ apks=("$REPO_DIR"/*.apk)
 
 cd "$REPO_DIR"
 
-# The repo signing key alias is "fdroidrepo" (see generate-fdroid-keystore.sh),
-# which is also fdroid's default, so no keyalias override is needed.
+# The repo signing key alias is "fdroidrepo" (see generate-fdroid-keystore.sh).
 cat > config.yml <<EOF
 repo_url: "$FDROID_REPO_URL"
 repo_title: "$FDROID_REPO_TITLE"
@@ -38,7 +37,9 @@ repo_description: |
 keystore: "$KEYSTORE"
 keystorepass: "$FDROID_KEYSTORE_PASSWORD"
 keypass: "$FDROID_KEY_PASSWORD"
+repo_keyalias: "fdroidrepo"
 EOF
+chmod 600 config.yml
 
 # Create a fresh index config from the APKs present, then sign it into index-v1.jar.
 fdroid update -c
