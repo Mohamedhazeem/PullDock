@@ -41,6 +41,10 @@ repo_keyalias: "fdroidrepo"
 EOF
 chmod 600 config.yml
 
+# fdroid indexes APKs from the repo_dir ("repo") subdir, so stage them there.
+mkdir -p repo
+cp -f "${apks[@]}" repo/
+
 # Create a fresh index config from the APKs present, then sign it into index-v1.jar.
 fdroid update -c
 fdroid update
