@@ -1,0 +1,45 @@
+name: Zapstore
+
+# Auto-publishes the latest GitHub release to Zapstore (Nostr) on every release.
+# The one-time C1 certificate link (release.keystore <-> Nostr pubkey) is done
+# once via the `zsp` wizard; after that this workflow publishes each release.
+#
+# Required secret: SIGN_WITH (the Nostr nsec publisher key, same one used in the
+# wizard and stored locally in gitignored .env).
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+concurrency:
+  group: zapstore
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install zsp
+        run: |
+          set -euo pipefail
+          ZSP_VERSION=v2.1.0
+          ZSP_NUM="${ZSP_VERSION#v}"
+          curl -fsSL -o /tmp/zsp \
+            "https://github.com/zapstore/zsp/releases/download/${ZSP_VERSION}/zsp-${ZSP_NUM}-linux-amd64"
+          chmod +x /tmp/zsp
+          /tmp/zsp --version
+
+      - name: Publish to Zapstore
+        env:
+          SIGN_WITH: ${{ secrets.SIGN_WITH }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          test -n "$SIGN_WITH"
+          # -q + --skip-preview keep it non-interactive; the relay lists or
+          # refuses the release after it reads the APK.
+          /tmp/zsp publish -q --skip-preview --no-color
