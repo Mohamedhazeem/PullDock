@@ -69,14 +69,11 @@ jobs:
           test -n "$FDROID_KEYSTORE_B64"
           echo "$FDROID_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/fdroid/keystore.jks"
 
-      - name: Set up Android SDK (build-tools for fdroid)
-        uses: android-actions/setup-android@v3
-
       - name: Install fdroidserver
         run: |
           set -euo pipefail
-          yes | sdkmanager --licenses >/dev/null 2>&1 || true
-          sdkmanager "build-tools;34.0.0" >/dev/null
+          # ubuntu-latest runners ship the Android SDK (with build-tools) and set
+          # ANDROID_HOME/ANDROID_SDK_ROOT, which fdroid uses to locate apksigner/zipalign/aapt.
           python -m venv "$RUNNER_TEMP/fdvenv"
           "$RUNNER_TEMP/fdvenv/bin/pip" install --upgrade pip >/dev/null
           "$RUNNER_TEMP/fdvenv/bin/pip" install fdroidserver
@@ -89,6 +86,8 @@ jobs:
           set -euo pipefail
           export PATH="$RUNNER_TEMP/fdvenv/bin:$PATH"
           export ANDROID_HOME="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          ls "$ANDROID_HOME/build-tools" || true
           bash scripts/ci/build-fdroid-repo.sh \
             "$RUNNER_TEMP/fdroid/repo" "$RUNNER_TEMP/fdroid/keystore.jks"
 
