@@ -80,7 +80,7 @@ jobs:
             -e FDROID_REPO_TITLE="$FDROID_REPO_TITLE" \
             -e FDROID_KEYSTORE_PASSWORD="${{ secrets.FDROID_KEYSTORE_PASSWORD }}" \
             -e FDROID_KEY_PASSWORD="${{ secrets.FDROID_KEY_PASSWORD }}" \
-            registry.gitlab.com/fdroid/fdroidserver \
+            registry.gitlab.com/fdroid/fdroidserver:buildserver \
             /scripts/build-fdroid-repo.sh /work/repo /work/keystore.jks
 
       - name: Deploy repo to gh-pages
