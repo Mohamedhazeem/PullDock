@@ -321,9 +321,7 @@ fun PlayerScreen(
             modifier = Modifier.align(Alignment.Center),
         ) {
             IconButton(
-                onClick = {
-                    if (player.isPlaying) player.pause() else player.playWhenReady = true
-                },
+                onClick = { togglePlayPause(player) },
                 modifier = Modifier
                     .size(76.dp)
                     .clip(CircleShape)
@@ -412,7 +410,7 @@ fun PlayerScreen(
                         if (playing) Icons.Filled.Pause else Icons.Filled.PlayArrow,
                         stringResource(R.string.player_play_pause),
                     ) {
-                        if (player.isPlaying) player.pause() else player.playWhenReady = true
+                        togglePlayPause(player)
                     }
                     PlayerIcon(Icons.Filled.Forward10, stringResource(R.string.player_forward)) {
                         player.seekTo(
@@ -547,6 +545,23 @@ private fun formatTime(ms: Long): String {
     if (ms <= 0) return "0:00"
     val total = ms / 1000
     return "%d:%02d".format(total / 60, total % 60)
+}
+
+/**
+ * Play/pause toggle that also handles the end-of-media state. When playback has
+ * finished, ExoPlayer sits in [Player.STATE_ENDED] with playWhenReady still true,
+ * so setting playWhenReady again is a no-op and the player stays stuck at the end.
+ * Seeking back to the start first lets the user replay without leaving the screen.
+ */
+private fun togglePlayPause(player: ExoPlayer) {
+    if (player.isPlaying) {
+        player.pause()
+    } else {
+        if (player.playbackState == Player.STATE_ENDED) {
+            player.seekTo(0)
+        }
+        player.playWhenReady = true
+    }
 }
 
 private fun String.hasAudioExtension(): Boolean =
