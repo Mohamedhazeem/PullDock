@@ -75,10 +75,12 @@ Or run the exact CI container step locally against a built repo directory.
 
 ## Notes / limits
 
-- APKs are large (arm64 ~83 MB, universal ~148 MB). The `gh-pages` branch therefore
-  carries the binaries; this is expected for a binary repo. If Pages size becomes a
-  problem, publish only the `arm64-v8a` APK and drop the universal/x86_64 assets from
-  the release download step in the workflow.
+- The F-Droid repo ships the **arm64-v8a** APK only (~83 MB). The universal APK is
+  148 MB and exceeds GitHub's 100 MB push limit, so x86_64/universal stay on
+  [GitHub Releases](https://github.com/Mohamedhazeem/PullDock/releases). arm64 covers
+  virtually all phones.
+- Repo signing key (SHA-256 fingerprint), shown by clients when the repo is added:
+  `B6 EC AB 9E C4 7D CF 1E 64 99 FD 15 BF A1 D4 BC A8 86 83 04 CF C2 55 DF 10 15 00 74 A4 DA 81 59`
 - This repo is **unsigned by F-Droid** (it is your own repo, signed with your repo key),
   which is exactly what Droid-ify/Neo Store custom repos expect.
 - Getting into the **official** F-Droid catalog is a separate, harder process
