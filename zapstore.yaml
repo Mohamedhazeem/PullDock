@@ -1,0 +1,5 @@
+# Zapstore publishing config (zsp). Commit this file; the relay reads it to
+# auto-whitelist this repository for the pubkey that matches the nsec in .env.
+repository: https://github.com/Mohamedhazeem/PullDock
+# Publish the arm64 APK from the latest GitHub release (universal is 148 MB).
+match: ".*arm64.*\\.apk$"

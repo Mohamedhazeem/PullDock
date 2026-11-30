@@ -35,5 +35,9 @@ fdroid/*.jks
 fdroid-repo-keystore.jks
 *.jks
 
+# Zapstore local secrets (Nostr nsec + keystore password)
+.env
+.zapstore-nsec
+
 # Hermes agent state and skills
 .hermes/

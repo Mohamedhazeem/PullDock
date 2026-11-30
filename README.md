@@ -10,6 +10,10 @@ It combines a clean Material 3 interface with a modular Kotlin architecture, dur
 
 Grab the latest signed APK from **[GitHub Releases](https://github.com/Mohamedhazeem/PullDock/releases/latest)** — no Play Store needed.
 
+[![Get it on Obtainium](assets/graphics/badge_obtainium.png)](obtainium://add/https://github.com/Mohamedhazeem/PullDock)
+
+**Obtainium:** tap the badge above (or add `https://github.com/Mohamedhazeem/PullDock` in Obtainium) to install and get update notifications straight from GitHub Releases.
+
 | APK | Use it for |
 | --- | --- |
 | `pulldock-arm64-v8a-release.apk` | Most phones (recommended) |
