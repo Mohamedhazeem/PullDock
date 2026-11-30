@@ -3,3 +3,4 @@
 repository: https://github.com/Mohamedhazeem/PullDock
 # Publish the arm64 APK from the latest GitHub release (universal is 148 MB).
 match: ".*arm64.*\\.apk$"
+metadata_sources: [fastlane, github]
