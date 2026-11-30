@@ -69,19 +69,28 @@ jobs:
           test -n "$FDROID_KEYSTORE_B64"
           echo "$FDROID_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/fdroid/keystore.jks"
 
-      - name: Build signed F-Droid index
+      - name: Set up Android SDK (build-tools for fdroid)
+        uses: android-actions/setup-android@v3
+
+      - name: Install fdroidserver
         run: |
           set -euo pipefail
-          docker run --rm \
-            --entrypoint bash \
-            -v "$RUNNER_TEMP/fdroid:/work" \
-            -v "$PWD/scripts/ci:/scripts:ro" \
-            -e FDROID_REPO_URL="$FDROID_REPO_URL" \
-            -e FDROID_REPO_TITLE="$FDROID_REPO_TITLE" \
-            -e FDROID_KEYSTORE_PASSWORD="${{ secrets.FDROID_KEYSTORE_PASSWORD }}" \
-            -e FDROID_KEY_PASSWORD="${{ secrets.FDROID_KEY_PASSWORD }}" \
-            registry.gitlab.com/fdroid/fdroidserver:buildserver \
-            /scripts/build-fdroid-repo.sh /work/repo /work/keystore.jks
+          yes | sdkmanager --licenses >/dev/null 2>&1 || true
+          sdkmanager "build-tools;34.0.0" >/dev/null
+          python -m venv "$RUNNER_TEMP/fdvenv"
+          "$RUNNER_TEMP/fdvenv/bin/pip" install --upgrade pip >/dev/null
+          "$RUNNER_TEMP/fdvenv/bin/pip" install fdroidserver
+
+      - name: Build signed F-Droid index
+        env:
+          FDROID_KEYSTORE_PASSWORD: ${{ secrets.FDROID_KEYSTORE_PASSWORD }}
+          FDROID_KEY_PASSWORD: ${{ secrets.FDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          export PATH="$RUNNER_TEMP/fdvenv/bin:$PATH"
+          export ANDROID_HOME="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          bash scripts/ci/build-fdroid-repo.sh \
+            "$RUNNER_TEMP/fdroid/repo" "$RUNNER_TEMP/fdroid/keystore.jks"
 
       - name: Deploy repo to gh-pages
         uses: peaceiris/actions-gh-pages@v4
