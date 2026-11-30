@@ -1,0 +1,16 @@
+PullDock is a native Android app for managing authorized media downloads and BitTorrent transfers in one queue.
+
+Features:
+- One queue for media and torrents, with progress, speed, ETA, pause/resume, retry, and removal.
+- Add an HTTP(S) media URL, magnet link, .torrent file, or share a link from another app.
+- Media extraction: resolve public media pages, choose a format, and download. A generic sniffer and on-device HLS downloader handle pages the extractor cannot, with remuxing to .mp4.
+- Video with audio: video-only streams are paired with the original-language audio track and merged on-device.
+- BitTorrent transfers with file selection and transfer limits.
+- Durable state that survives process death and device restarts.
+- Library to search, filter, sort, play, and delete completed media.
+- Built-in video and audio playback.
+- Material 3 interface with light/dark/system themes, large-font support, TalkBack, and RTL.
+
+PullDock is for content you own or have permission to download. Respect copyright, provider terms, and applicable law.
+
+Requires Android 8.0+ (API 26+).

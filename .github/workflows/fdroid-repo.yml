@@ -1,0 +1,92 @@
+name: F-Droid Repo
+
+# Publishes a signed F-Droid "simple binary repo" to the `gh-pages` branch so
+# F-Droid clients (F-Droid, Droid-ify, Neo Store) can add it as a custom repo.
+#
+# It reuses the *signed* APKs attached to a GitHub release (it does not rebuild —
+# CI has no app signing key), so the binaries match what users download from
+# Releases and updates stay signature-consistent.
+#
+# One-time setup (see fdroid/README.md):
+#   1. scripts/ci/generate-fdroid-keystore.sh
+#   2. add repo secrets: FDROID_KEYSTORE_B64, FDROID_KEYSTORE_PASSWORD, FDROID_KEY_PASSWORD
+#   3. enable Settings -> Pages -> "Deploy from a branch" -> gh-pages
+#
+# Triggers: on every published release, or manually via workflow_dispatch.
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to publish (e.g. v0.3.0)"
+        required: true
+        type: string
+
+concurrency:
+  group: fdroid-repo
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # push the gh-pages branch
+    env:
+      FDROID_REPO_URL: https://mohamedhazeem.github.io/PullDock
+      FDROID_REPO_TITLE: PullDock
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Resolve release tag
+        id: tag
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "tag=${{ inputs.tag }}" >> "$GITHUB_OUTPUT"
+          else
+            echo "tag=${{ github.ref_name }}" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Download signed release APKs
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/fdroid/repo"
+          gh release download "${{ steps.tag.outputs.tag }}" \
+            --repo "${{ github.repository }}" \
+            --pattern '*.apk' \
+            --dir "$RUNNER_TEMP/fdroid/repo"
+          ls -la "$RUNNER_TEMP/fdroid/repo"
+
+      - name: Decode repo signing keystore
+        env:
+          FDROID_KEYSTORE_B64: ${{ secrets.FDROID_KEYSTORE_B64 }}
+        run: |
+          set -euo pipefail
+          test -n "$FDROID_KEYSTORE_B64"
+          echo "$FDROID_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/fdroid/keystore.jks"
+
+      - name: Build signed F-Droid index
+        run: |
+          set -euo pipefail
+          docker run --rm \
+            --entrypoint bash \
+            -v "$RUNNER_TEMP/fdroid:/work" \
+            -v "$PWD/scripts/ci:/scripts:ro" \
+            -e FDROID_REPO_URL="$FDROID_REPO_URL" \
+            -e FDROID_REPO_TITLE="$FDROID_REPO_TITLE" \
+            -e FDROID_KEYSTORE_PASSWORD="${{ secrets.FDROID_KEYSTORE_PASSWORD }}" \
+            -e FDROID_KEY_PASSWORD="${{ secrets.FDROID_KEY_PASSWORD }}" \
+            registry.gitlab.com/fdroid/fdroidserver \
+            /scripts/build-fdroid-repo.sh /work/repo /work/keystore.jks
+
+      - name: Deploy repo to gh-pages
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: ${{ runner.temp }}/fdroid/repo
+          publish_branch: gh-pages
+          force_orphan: true

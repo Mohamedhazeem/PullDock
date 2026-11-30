@@ -1,0 +1,18 @@
+# F-Droid simple binary repo — config template.
+#
+# The publish workflow (.github/workflows/fdroid-repo.yml) generates the real
+# config.yml at runtime, injecting the signing keystore + passwords from GitHub
+# secrets. Do NOT commit real keystore passwords here.
+#
+# This repo is published to GitHub Pages from the `gh-pages` branch, so the
+# repo_url below must match the Pages site for this project:
+#   https://<user>.github.io/<repo>
+repo_url: https://mohamedhazeem.github.io/PullDock
+repo_title: "PullDock"
+repo_description: |
+  PullDock is a native Android app for managing authorized media downloads and
+  BitTorrent transfers in one queue. For content you own or have permission to
+  download.
+keystore: keystore.jks
+# keystorepass / keypass are provided by CI (secrets FDROID_KEYSTORE_PASSWORD /
+# FDROID_KEY_PASSWORD) and are intentionally omitted from this template.

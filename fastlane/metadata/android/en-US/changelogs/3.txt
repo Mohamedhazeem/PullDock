@@ -1,0 +1,6 @@
+0.3.0 (versionCode 3)
+
+- Torrent Discovery: multi-provider search (BitSearch, Internet Archive, Torznab, and more), rich result details, filters, and search history.
+- Player fix: tap play after a track finishes to restart from the beginning instead of getting stuck at the end.
+- Compact home and library headers, centered empty states.
+- Signed release APKs for arm64-v8a, x86_64, and universal.

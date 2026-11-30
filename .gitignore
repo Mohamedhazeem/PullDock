@@ -29,5 +29,11 @@ captures/
 .specify/integrations/packages/
 .specify/integrations/packages.json
 
+# F-Droid local repo output + repo signing key (never commit)
+fdroid/repo/
+fdroid/*.jks
+fdroid-repo-keystore.jks
+*.jks
+
 # Hermes agent state and skills
 .hermes/
