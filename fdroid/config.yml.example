@@ -4,10 +4,10 @@
 # config.yml at runtime, injecting the signing keystore + passwords from GitHub
 # secrets. Do NOT commit real keystore passwords here.
 #
-# This repo is published to GitHub Pages from the `gh-pages` branch, so the
-# repo_url below must match the Pages site for this project:
-#   https://<user>.github.io/<repo>
-repo_url: https://mohamedhazeem.github.io/PullDock
+# This repo is published to GitHub Pages from the `gh-pages` branch, under a
+# `repo/` subfolder, so the repo_url must end with `/repo`:
+#   https://<user>.github.io/<repo>/repo
+repo_url: https://mohamedhazeem.github.io/PullDock/repo
 repo_title: "PullDock"
 repo_description: |
   PullDock is a native Android app for managing authorized media downloads and

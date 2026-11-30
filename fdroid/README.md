@@ -19,7 +19,7 @@ main branch (this repo)                     gh-pages branch (GitHub Pages)
         └──── published by .github/workflows/fdroid-repo.yml ──┘
                                                    ↑
                        Droid-ify / Neo Store / F-Droid read this URL:
-                       https://mohamedhazeem.github.io/PullDock
+                       https://mohamedhazeem.github.io/PullDock/repo
 ```
 
 ## One-time setup
@@ -51,7 +51,7 @@ main branch (this repo)                     gh-pages branch (GitHub Pages)
 Add this URL in F-Droid / Droid-ify / Neo Store (Repositories → add):
 
 ```
-https://mohamedhazeem.github.io/PullDock
+https://mohamedhazeem.github.io/PullDock/repo
 ```
 
 The fingerprint of the repo signing key is shown in the client when the repo is added;
@@ -65,7 +65,7 @@ With `fdroid` (fdroidserver) and Android build-tools installed:
 mkdir -p /tmp/fdroidtest/repo
 cp app/build/outputs/apk/release/*.apk /tmp/fdroidtest/repo/
 # generate a throwaway keystore for testing, then:
-FDROID_REPO_URL=https://mohamedhazeem.github.io/PullDock \
+FDROID_REPO_URL=https://mohamedhazeem.github.io/PullDock/repo \
 FDROID_REPO_TITLE=PullDock \
 FDROID_KEYSTORE_PASSWORD=... FDROID_KEY_PASSWORD=... \
   scripts/ci/build-fdroid-repo.sh /tmp/fdroidtest/repo /path/to/test.jks

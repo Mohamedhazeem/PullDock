@@ -34,7 +34,7 @@ jobs:
     permissions:
       contents: write # push the gh-pages branch
     env:
-      FDROID_REPO_URL: https://mohamedhazeem.github.io/PullDock
+      FDROID_REPO_URL: https://mohamedhazeem.github.io/PullDock/repo
       FDROID_REPO_TITLE: PullDock
     steps:
       - name: Checkout
@@ -96,5 +96,6 @@ jobs:
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
           publish_dir: ${{ runner.temp }}/fdroid/repo
+          destination_dir: repo
           publish_branch: gh-pages
           force_orphan: true
