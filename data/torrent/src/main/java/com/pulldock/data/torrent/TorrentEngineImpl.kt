@@ -5,6 +5,7 @@ import com.pulldock.core.common.dispatchers.AppDispatchers
 import com.pulldock.core.model.DownloadError
 import com.pulldock.core.model.DownloadState
 import com.pulldock.core.model.TransferLimits
+import com.pulldock.core.storage.DownloadRootResolver
 import com.pulldock.domain.download.repository.StoragePreferencesRepository
 import com.pulldock.domain.torrent.EngineTaskId
 import com.pulldock.domain.torrent.StreamingHandle
@@ -58,8 +59,8 @@ import org.libtorrent4j.TorrentInfo
  * case before the engine sees the source, and `parseMagnetUri` failures map to typed
  * errors as defense in depth.
  *
- * App-specific storage only (FR-036); resolved destinations arrive with the storage
- * slice (T150).
+ * Downloads are written to shared `/PullDock/files` via [DownloadRootResolver] — the
+ * same root the completion finalizer reads from, so a finished transfer always verifies.
  */
 @Singleton
 class TorrentEngineImpl @Inject constructor(
@@ -509,13 +510,8 @@ class TorrentEngineImpl @Inject constructor(
     private fun notFound(): DownloadError =
         DownloadError.TorrentEngine(DownloadError.TorrentReason.METADATA_TIMEOUT, "unknown engine task")
 
-    private suspend fun defaultSavePath(): String {
-        val root = context.getExternalFilesDir(null) ?: context.filesDir
-        val folder = storagePreferences.currentDownloadFolder()
-        if (folder.isNullOrBlank()) return root.absolutePath
-        val target = java.io.File(root, folder)
-        return if (target.exists() || target.mkdirs()) target.absolutePath else root.absolutePath
-    }
+    private suspend fun defaultSavePath(): String =
+        DownloadRootResolver.saveDir(context, storagePreferences.currentDownloadFolder()).absolutePath
 
     /** Reads a picked `.torrent` document; SAF content URIs go through ContentResolver. */
     private fun readTorrentBytes(uri: String): ByteArray? = try {

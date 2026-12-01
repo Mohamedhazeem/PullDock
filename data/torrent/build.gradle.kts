@@ -31,6 +31,7 @@ dependencies {
     implementation(project(":domain:download"))
     implementation(project(":core:common"))
     implementation(project(":core:model"))
+    implementation(project(":core:storage"))
     implementation(project(":engines:torrent-libtorrent"))
     implementation(libs.kotlinx.coroutines.core)
 

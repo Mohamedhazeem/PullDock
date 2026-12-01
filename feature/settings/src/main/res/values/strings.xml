@@ -31,6 +31,8 @@
     <string name="settings_folder_music">Music</string>
     <string name="settings_folder_custom">Custom</string>
     <string name="settings_folder_choose">Choose folder</string>
+    <string name="settings_folder_custom_hint">Folder name under /PullDock</string>
+    <string name="settings_folder_shared_note">Downloads are saved to shared storage under /PullDock.</string>
     <string name="settings_folder_apply">Apply</string>
     <string name="settings_quality_label">Quality</string>
     <string name="settings_quality_desc">Preferred resolution for media downloads.</string>

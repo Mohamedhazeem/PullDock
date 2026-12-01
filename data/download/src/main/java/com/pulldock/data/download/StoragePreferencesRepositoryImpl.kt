@@ -11,8 +11,9 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 /**
- * Download-folder preference (FR-038). Only relative, traversal-free subfolders of
- * app-specific storage are accepted — no broad storage permission is ever required.
+ * Download-folder preference (FR-038). Only a relative, traversal-free subfolder of
+ * shared `/PullDock` is accepted (default `files`); no broad storage permission is
+ * required beyond the app's All-files-access grant.
  */
 @Singleton
 class StoragePreferencesRepositoryImpl @Inject constructor(
@@ -20,9 +21,10 @@ class StoragePreferencesRepositoryImpl @Inject constructor(
 ) : StoragePreferencesRepository {
 
     override fun observeDownloadFolder(): Flow<String?> =
-        settings.settings.map { it.downloadFolder }.distinctUntilChanged()
+        settings.settings.map { it.downloadFolder }.map(::normalize).distinctUntilChanged()
 
-    override suspend fun currentDownloadFolder(): String? = settings.settings.map { it.downloadFolder }.first()
+    override suspend fun currentDownloadFolder(): String? =
+        normalize(settings.settings.map { it.downloadFolder }.first())
 
     override suspend fun setDownloadFolder(relativePath: String?) {
         val validated = relativePath?.trim()?.takeIf { it.isNotBlank() }
@@ -30,6 +32,18 @@ class StoragePreferencesRepositoryImpl @Inject constructor(
             require(PathValidator.validateRelativePath(validated) == null) { "Unsafe download folder" }
         }
         settings.setDownloadFolder(validated)
+    }
+
+    /**
+     * The old preset folders (Downloads/Movies/Music) no longer exist; treat them as
+     * the default so existing installs store into the `/PullDock` root rather than a
+     * leftover `/PullDock/Downloads` sub-directory.
+     */
+    private fun normalize(folder: String?): String? =
+        folder?.takeUnless { it in LEGACY_PRESET_FOLDERS }
+
+    private companion object {
+        val LEGACY_PRESET_FOLDERS = setOf("Downloads", "Movies", "Music")
     }
 }
 

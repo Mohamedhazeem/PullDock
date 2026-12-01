@@ -1,10 +1,9 @@
 package com.pulldock.feature.settings
-
-import android.content.Intent
-import android.net.Uri
-import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material.icons.rounded.FolderOpen
+import androidx.compose.material3.OutlinedButton
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -25,7 +24,6 @@ import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.BatterySaver
 import androidx.compose.material.icons.rounded.Cloud
 import androidx.compose.material.icons.rounded.Download
-import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.Gavel
 import androidx.compose.material.icons.rounded.NetworkCheck
 import androidx.compose.material.icons.rounded.Palette
@@ -38,10 +36,10 @@ import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -56,7 +54,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -167,66 +164,58 @@ fun SettingsScreen(
                             text = stringResource(R.string.settings_folder_label),
                             style = MaterialTheme.typography.titleSmall,
                         )
-                        val folders = listOf(
-                            null to stringResource(R.string.settings_folder_default),
-                            "Downloads" to stringResource(R.string.settings_folder_downloads),
-                            "Movies" to stringResource(R.string.settings_folder_movies),
-                            "Music" to stringResource(R.string.settings_folder_music),
+                        Text(
+                            text = stringResource(R.string.settings_folder_shared_note),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        ChipGrid2(
-                            items = folders,
-                            isSelected = { state.downloadFolder == it.first },
-                            label = { it.second },
-                            onSelect = { viewModel.setDownloadFolder(it.first) },
-                        )
-                        val folderPicker = rememberLauncherForActivityResult(
-                            ActivityResultContracts.OpenDocumentTree(),
-                        ) { uri ->
-                            uri?.lastPathSegment
-                                ?.substringAfterLast(':')
-                                ?.takeIf { it.isNotBlank() }
-                                ?.let(viewModel::setDownloadFolder)
-                        }
-                        OutlinedButton(
-                            onClick = { folderPicker.launch(null) },
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.FolderOpen,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp),
+                        val isCustomFolder = state.downloadFolder != null
+                        Row(horizontalArrangement = Arrangement.spacedBy(tokens.spacing.sm)) {
+                            FilterChip(
+                                selected = !isCustomFolder,
+                                onClick = { viewModel.setDownloadFolder(null) },
+                                label = { Text(stringResource(R.string.settings_folder_default)) },
+                                modifier = Modifier.weight(1f),
                             )
-                            Spacer(Modifier.width(tokens.spacing.sm))
-                            Text(
-                                text = state.downloadFolder
-                                    ?: stringResource(R.string.settings_folder_choose),
+                            FilterChip(
+                                selected = isCustomFolder,
+                                onClick = { if (!isCustomFolder) viewModel.setDownloadFolder("Custom") },
+                                label = { Text(stringResource(R.string.settings_folder_custom)) },
                                 modifier = Modifier.weight(1f),
                             )
                         }
-                        val context = LocalContext.current
-                        OutlinedButton(
-                            onClick = {
-                                val grant = Intent(
-                                    Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
-                                    Uri.parse("package:" + context.packageName),
+                        if (isCustomFolder) {
+                            val folderPicker = rememberLauncherForActivityResult(
+                                ActivityResultContracts.OpenDocumentTree(),
+                            ) { uri ->
+                                uri?.lastPathSegment
+                                    ?.substringAfterLast(':')
+                                    ?.takeIf { it.isNotBlank() }
+                                    ?.let(viewModel::setDownloadFolder)
+                            }
+                            OutlinedButton(
+                                onClick = { folderPicker.launch(null) },
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.FolderOpen,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp),
                                 )
-                                runCatching { context.startActivity(grant) }.onFailure {
-                                    context.startActivity(
-                                        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
-                                            data = Uri.parse("package:" + context.packageName)
-                                        },
-                                    )
-                                }
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.FolderOpen,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp),
+                                Spacer(Modifier.width(tokens.spacing.sm))
+                                Text(
+                                    text = state.downloadFolder
+                                        ?: stringResource(R.string.settings_folder_choose),
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
+                            OutlinedTextField(
+                                value = state.downloadFolder.orEmpty(),
+                                onValueChange = { viewModel.setDownloadFolder(it.ifBlank { null }) },
+                                label = { Text(stringResource(R.string.settings_folder_custom_hint)) },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth(),
                             )
-                            Spacer(Modifier.width(tokens.spacing.sm))
-                            Text(text = stringResource(R.string.settings_grant_all_files))
                         }
                         Text(
                             text = stringResource(R.string.settings_quality_label),
