@@ -105,6 +105,8 @@ fun LibraryScreen(
 
     // Detect files removed outside the app (e.g. deleted from the gallery) on open.
     LaunchedEffect(Unit) { viewModel.reconcile() }
+    // Fill in thumbnails lazily in the background for items that lack one.
+    LaunchedEffect(state.items, state.groups) { viewModel.ensureThumbnails() }
     LaunchedEffect(Unit) {
         viewModel.messages.collect { snackbar.showSnackbar(it) }
     }
@@ -648,7 +650,7 @@ private fun shareFile(context: android.content.Context, item: LibraryItem) {
     val shareUri = item.toShareableUri(context) ?: return
     runCatching {
         val intent = Intent(Intent.ACTION_SEND).apply {
-            type = context.contentResolver.getType(shareUri) ?: "application/octet-stream"
+            type = item.mimeType(context, shareUri)
             putExtra(Intent.EXTRA_STREAM, shareUri)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
@@ -661,30 +663,37 @@ private fun openFile(context: android.content.Context, item: LibraryItem) {
     val viewUri = item.toShareableUri(context) ?: return
     runCatching {
         val intent = Intent(Intent.ACTION_VIEW).apply {
-            setDataAndType(
-                viewUri,
-                context.contentResolver.getType(viewUri) ?: "application/octet-stream",
-            )
+            setDataAndType(viewUri, item.mimeType(context, viewUri))
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
         context.startActivity(intent)
     }
 }
 
-/** Resolve a library item's file into a shareable/viewable content URI, or null. */
+/** Best-effort MIME type: resolver first, then the file extension (FileProvider gives none). */
+private fun LibraryItem.mimeType(context: android.content.Context, uri: Uri): String {
+    context.contentResolver.getType(uri)?.let { return it }
+    val ext = fileUri.substringAfterLast('.').substringBefore('?').lowercase()
+    return android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext)
+        ?: "application/octet-stream"
+}
+
+/**
+ * Resolve a library item's file into a shareable/viewable content URI, or null.
+ * The stored `fileUri` is usually a raw filesystem path (no scheme), so handle that
+ * as well as `file://` and `content://` — otherwise sharing silently did nothing.
+ */
 private fun LibraryItem.toShareableUri(context: android.content.Context): Uri? {
     val source = Uri.parse(fileUri)
-    return when (source.scheme) {
-        "file" -> {
-            val file = source.path?.let(::File) ?: return null
-            if (!file.isFile) return null
-            runCatching {
-                FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
-            }.getOrNull()
-        }
-        "content" -> source
-        else -> null
-    }
+    val file = when (source.scheme) {
+        "content" -> return source
+        "file" -> source.path?.let(::File)
+        else -> File(fileUri)
+    } ?: return null
+    if (!file.isFile) return null
+    return runCatching {
+        FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+    }.getOrNull()
 }
 
 private val dateFormatter: DateTimeFormatter =
