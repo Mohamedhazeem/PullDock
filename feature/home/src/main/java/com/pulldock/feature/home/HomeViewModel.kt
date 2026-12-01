@@ -102,7 +102,7 @@ class HomeViewModel @Inject constructor(
                 actionError = extra.actionError,
             )
         }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeUiState())
+        .stateIn(viewModelScope, SharingStarted.Eagerly, HomeUiState())
 
     fun setFilter(value: QueueFilter) = filter.update { value }
     fun pause(id: String) = launchAction { pauseUc(id) }

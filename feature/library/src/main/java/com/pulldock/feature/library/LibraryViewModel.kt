@@ -102,7 +102,7 @@ class LibraryViewModel @Inject constructor(
                 lastReconciled = count,
             )
         }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LibraryUiState())
+        .stateIn(viewModelScope, SharingStarted.Eagerly, LibraryUiState())
 
     private data class LibraryLoaded(
         val items: List<LibraryItem>,

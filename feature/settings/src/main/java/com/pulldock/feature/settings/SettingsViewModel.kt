@@ -2,6 +2,7 @@ package com.pulldock.feature.settings
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.pulldock.core.common.dispatchers.AppDispatchers
 import com.pulldock.domain.download.repository.AppearanceTheme
 import com.pulldock.core.model.DownloadType
 import com.pulldock.core.model.ProviderId
@@ -66,14 +67,31 @@ class SettingsViewModel @Inject constructor(
     private val storagePreferences: StoragePreferencesRepository,
     private val mediaPreferences: com.pulldock.domain.download.repository.MediaPreferencesRepository,
     private val usageRepository: UsageRepository,
+    private val dispatchers: AppDispatchers,
 ) : ViewModel() {
 
     private val saving = MutableStateFlow(false)
     private val usageRange = MutableStateFlow(UsageRange.WEEK)
 
-    // Provider health/runtime are effectively static for the process; snapshot them once
-    // instead of recomputing (and re-touching the extractor) on every state emission.
-    private val providerSnapshot by lazy { providerHealth.all() to providerHealth.runtimeInfo() }
+    /**
+     * Provider health/runtime are effectively static for the process but probing the
+     * extractor runtime is slow. Load them off the main path and publish when ready so
+     * the screen renders instantly with the fast preferences instead of blocking on a
+     * full-screen spinner.
+     */
+    private data class ProviderSnapshot(
+        val providers: Map<ProviderId, ProviderHealth>,
+        val runtime: ExtractorRuntimeInfo?,
+    )
+
+    private val providerState = MutableStateFlow(ProviderSnapshot(emptyMap(), null))
+
+    init {
+        viewModelScope.launch(dispatchers.io) {
+            val snapshot = providerHealth.all() to providerHealth.runtimeInfo()
+            providerState.value = ProviderSnapshot(snapshot.first, snapshot.second)
+        }
+    }
 
     private val baseState = combine(
         policyRepository.observe(),
@@ -88,18 +106,17 @@ class SettingsViewModel @Inject constructor(
             savingPolicy = savingPolicy,
             downloadFolder = folder,
             defaultQualityHeight = quality,
-            providers = providerSnapshot.first,
-            runtime = providerSnapshot.second,
         )
     }
 
     val uiState: StateFlow<SettingsUiState> = baseState
+        .combine(providerState) { base, providers -> base.copy(providers = providers.providers, runtime = providers.runtime) }
         .combine(usageRange.flatMapLatest { range ->
             usageRepository.observe(range.days).map { days -> range to days }
         }) { base, (range, days) ->
             base.copy(usageRange = range, usage = days, usageLoading = false)
         }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SettingsUiState())
+        .stateIn(viewModelScope, SharingStarted.Eagerly, SettingsUiState())
 
     private val _events = MutableSharedFlow<SettingsEvent>(extraBufferCapacity = 1)
     val events: SharedFlow<SettingsEvent> = _events.asSharedFlow()
