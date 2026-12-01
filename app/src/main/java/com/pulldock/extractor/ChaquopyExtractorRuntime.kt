@@ -17,6 +17,7 @@ import com.pulldock.domain.extractor.model.PlaylistEntry
 import com.pulldock.domain.extractor.model.RuntimeVerificationStatus
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
+import java.io.RandomAccessFile
 import java.time.Instant
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -200,7 +201,7 @@ class ChaquopyExtractorRuntime @Inject constructor(
                     // Fallback HLS path produced a raw .ts/.m4s; remux to .mp4 (ADR-0013).
                     remuxToMp4(path, outputPath)
                 } else {
-                    ExtractorResult.Success(path)
+                    ExtractorResult.Success(normalizeShareable(path))
                 }
             }
         } catch (t: Throwable) {
@@ -250,7 +251,10 @@ class ChaquopyExtractorRuntime @Inject constructor(
                         DownloadError.ExtractorEngine(DownloadError.ExtractorReason.UNSUPPORTED, "no muxed output"),
                     )
                 } else {
-                    mux(video, audio, outputPath, videoCodec, audioCodec, container)
+                    when (val muxed = mux(video, audio, outputPath, videoCodec, audioCodec, container)) {
+                        is ExtractorResult.Success -> ExtractorResult.Success(normalizeShareable(muxed.value))
+                        else -> muxed
+                    }
                 }
             }
         } catch (t: Throwable) {
@@ -327,15 +331,19 @@ class ChaquopyExtractorRuntime @Inject constructor(
             // of failing the whole task.
             fun publishRaw(): ExtractorResult<String> = ExtractorResult.Success(rawPath)
             try {
+                // Always re-encode the HLS fallback to a clean, non-fragmented, fast-start
+                // H.264/AAC MP4. A stream-copy of fragmented HLS keeps the `mvex` box and a
+                // zero duration, which the gallery shows as 0:00 and WhatsApp rejects as
+                // "invalid format". Re-encoding guarantees a standard, shareable file.
                 val session = FFmpegKit.execute(
-                    "-y -fflags +genpts -i \"$rawPath\" -c copy " +
-                        "-avoid_negative_ts make_zero \"$outputPath\"",
+                    "-y -fflags +genpts -i \"$rawPath\" -c:v libx264 -preset veryfast -crf 23 " +
+                        "-pix_fmt yuv420p -c:a aac -movflags +faststart \"$outputPath\"",
                 )
                 val out = File(outputPath)
                 val ok = ReturnCode.isSuccess(session.returnCode) && out.isFile && out.length() > 0L
                 if (ok) {
                     runCatching { raw.delete() }
-                    ExtractorResult.Success(outputPath)
+                    ExtractorResult.Success(normalizeShareable(outputPath))
                 } else {
                     publishRaw()
                 }
@@ -343,6 +351,67 @@ class ChaquopyExtractorRuntime @Inject constructor(
                 publishRaw()
             }
         }
+
+    /**
+     * Some providers (e.g. Twitter/X GIFs served as HLS) yield a *fragmented* MP4
+     * (major brand `iso5`/`iso6`). Gallery and PullDock play it, but WhatsApp and
+     * other strict consumers reject it as "invalid format". Re-encode only those
+     * files into a standard, non-fragmented, fast-start H.264/AAC MP4 so they can be
+     * shared and set as a status. Non-fragmented files are returned untouched.
+     */
+    private suspend fun normalizeShareable(path: String): String = withContext(kotlinx.coroutines.Dispatchers.IO) {
+        val file = File(path)
+        if (!file.isFile || file.length() <= 0L) return@withContext path
+        // Already a standard, non-fragmented brand → leave untouched.
+        val brand = majorBrand(file)
+        val standard = brand in setOf("isom", "mp42", "mp41", "iso2", "avc1", "M4V")
+        if (standard && !isFragmentedMp4(file)) return@withContext path
+        // Fast stream-copy remux into a standard `isom`, fast-start MP4. This fixes the
+        // `iso5`/fragmented output (duration 0, WhatsApp "invalid format") without re-encoding.
+        val tmp = path.substringBeforeLast('.') + ".norm.mp4"
+        val session = FFmpegKit.execute(
+            "-y -i \"$path\" -c copy -movflags +faststart -brand isom \"$tmp\"",
+        )
+        val out = File(tmp)
+        if (ReturnCode.isSuccess(session.returnCode) && out.isFile && out.length() > 0L) {
+            file.delete()
+            out.renameTo(File(path))
+        } else {
+            runCatching { out.delete() }
+        }
+        path
+    }
+
+    /** The `ftyp` major brand (bytes 8-11), or "" if unreadable. */
+    private fun majorBrand(file: File): String = try {
+        RandomAccessFile(file, "r").use { r ->
+            val header = ByteArray(12)
+            r.readFully(header)
+            String(header, 8, 4, Charsets.US_ASCII)
+        }
+    } catch (t: Throwable) {
+        ""
+    }
+
+    /**
+     * True when the file is a fragmented MP4: major brand `iso5`/`iso6`/`iso7`, or an
+     * `mvex` box anywhere near the front (fragmented files can keep an `isom` brand).
+     * Fragmented files report a 0 duration and are rejected by WhatsApp/gallery sharing.
+     */
+    private fun isFragmentedMp4(file: File): Boolean = try {
+        RandomAccessFile(file, "r").use { r ->
+            val header = ByteArray(12)
+            r.readFully(header)
+            val brand = String(header, 8, 4, Charsets.US_ASCII)
+            if (brand in setOf("iso5", "iso6", "iso7")) return@use true
+            val window = ByteArray(2 * 1024 * 1024)
+            r.seek(0)
+            val n = r.read(window)
+            n > 0 && String(window, 0, n, Charsets.US_ASCII).contains("mvex")
+        }
+    } catch (t: Throwable) {
+        false
+    }
 
     private fun mux(
         videoPath: String,
@@ -371,7 +440,8 @@ class ChaquopyExtractorRuntime @Inject constructor(
         }
         return try {
             val session = FFmpegKit.execute(
-                "-y -i \"$videoPath\" -i \"$audioPath\" -map 0:v:0 -map 1:a:0 -c copy \"$target\"",
+                "-y -i \"$videoPath\" -i \"$audioPath\" -map 0:v:0 -map 1:a:0 -c copy " +
+                    "-movflags +faststart -brand isom \"$target\"",
             )
             val out = File(target)
             if (ReturnCode.isSuccess(session.returnCode) && out.isFile && out.length() > 0L) {

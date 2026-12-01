@@ -336,7 +336,30 @@ class AddDownloadViewModel @Inject constructor(
                 } else {
                     emptyList()
                 }
-                val all = videoFormats + audioFormats
+                // A real GIF source (direct .gif URL, or a provider that offers a GIF)
+                // gets an explicit "GIF" option in the video section. No conversion: the
+                // bytes are downloaded as-is with a .gif extension.
+                val isGif = descriptor.sourceUrl.endsWith(".gif", true) ||
+                    descriptor.title.endsWith(".gif", true) ||
+                    formats.any { it.container.equals("gif", true) }
+                val gifSourceId = recommended?.id ?: videoFormats.firstOrNull()?.id
+                val gifFormats = if (isGif && gifSourceId != null) {
+                    listOf(
+                        MediaFormat(
+                            id = "gif:$gifSourceId",
+                            resolution = "GIF",
+                            container = "gif",
+                            videoCodec = "gif",
+                            audioCodec = null,
+                            estimatedBytes = null,
+                            mergeRequired = false,
+                            processingEstimateSeconds = null,
+                        ),
+                    )
+                } else {
+                    emptyList()
+                }
+                val all = videoFormats + gifFormats + audioFormats
                 _uiState.update {
                     it.copy(
                         resolvedDescriptor = descriptor,

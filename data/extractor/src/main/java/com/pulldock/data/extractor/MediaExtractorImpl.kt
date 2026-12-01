@@ -189,6 +189,7 @@ class MediaExtractorImpl @Inject constructor(
             needsMux -> ".$targetContainer"
             effectiveFormat.id.startsWith("audio:") ->
                 ".${AudioFormat.fromId(effectiveFormat.id.removePrefix("audio:").substringBefore(':')).extension}"
+            effectiveFormat.id.startsWith("gif:") -> ".gif"
             else -> ".mp4"
         }
         val tempPath = File(tempDir, taskId + extension).absolutePath
@@ -197,7 +198,8 @@ class MediaExtractorImpl @Inject constructor(
         // HTTP Content-Length up front so the total is visible as soon as the download starts.
         if (!needsMux && effectiveFormat.estimatedBytes == null &&
             !effectiveFormat.id.startsWith("sniff-") &&
-            !effectiveFormat.id.startsWith("audio:")
+            !effectiveFormat.id.startsWith("audio:") &&
+            !effectiveFormat.id.startsWith("gif:")
         ) {
             withContext(Dispatchers.IO) { probeContentLength(descriptor.sourceUrl) }?.let { total ->
                 events.tryEmit(ExtractorEvent.Progress(taskId, 0L, total, 0L))
@@ -257,7 +259,11 @@ class MediaExtractorImpl @Inject constructor(
         } else {
             runtime.download(
                 url = descriptor.sourceUrl,
-                formatId = effectiveFormat.id,
+                formatId = if (effectiveFormat.id.startsWith("gif:")) {
+                    effectiveFormat.id.removePrefix("gif:")
+                } else {
+                    effectiveFormat.id
+                },
                 outputPath = tempPath,
                 onProgress = { bytes, total -> reportProgress(bytes, total) },
                 height = effectiveFormat.resolution?.removeSuffix("p")?.toIntOrNull(),
