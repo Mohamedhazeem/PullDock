@@ -120,6 +120,23 @@ class LibraryViewModel @Inject constructor(
         reconciledCount.value = library.reconcile().missing
     }
 
+    private val thumbnailStarted = mutableSetOf<String>()
+
+    /**
+     * Lazily generate thumbnails for visible items that still lack one. Runs in the
+     * background (never on the completion path) and only once per item, so the Library
+     * fills in thumbnails without slowing downloads or freezing the UI.
+     */
+    fun ensureThumbnails() = viewModelScope.launch {
+        val state = uiState.value
+        val items = state.items + state.groups.flatMap { it.items }
+        items.forEach { item ->
+            if (item.thumbnailUri == null && item.fileAvailable && thumbnailStarted.add(item.id)) {
+                library.ensureThumbnail(item.id)
+            }
+        }
+    }
+
     fun requestDelete(id: String) = pendingDelete.update { id }
     fun dismissDelete() = pendingDelete.update { null }
     fun confirmDelete(deleteFile: Boolean) {

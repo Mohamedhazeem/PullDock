@@ -51,6 +51,9 @@ interface MediaLibraryRepository {
     suspend fun reconcile(): ReconcileReport
     suspend fun delete(itemId: String, deleteFile: Boolean): Unit
 
+    /** Lazily generate and persist a thumbnail for an item that lacks one (background). */
+    suspend fun ensureThumbnail(itemId: String): Unit
+
     /** Records a derived audio-only item (e.g. extracted from a completed video). */
     suspend fun addAudioItem(
         fileUri: String,

@@ -52,6 +52,8 @@ private class FakeLibraryForDedupe : com.pulldock.domain.download.repository.Med
     override suspend fun findBySourceHash(hash: String) = null
     override suspend fun reconcile() = com.pulldock.domain.download.repository.ReconcileReport(0, 0, 0)
     override suspend fun delete(itemId: String, deleteFile: Boolean) = Unit
+    override suspend fun ensureThumbnail(itemId: String) = Unit
+    override suspend fun addAudioItem(fileUri: String, title: String, sizeBytes: Long?, groupId: String?, sourceHash: String?, source: String?) = Unit
 }
 
 class AddDownloadViewModelTest {

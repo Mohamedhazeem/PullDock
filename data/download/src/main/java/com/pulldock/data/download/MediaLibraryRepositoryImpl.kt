@@ -23,6 +23,8 @@ import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * Room-backed library (FR-042/FR-043, data-model.md §4.6). Files are checked against
@@ -78,6 +80,18 @@ class MediaLibraryRepositoryImpl @Inject constructor(
 
     override suspend fun findBySourceHash(hash: String): LibraryItem? =
         dao.findBySourceHash(hash)?.let(::toDomain)
+
+    /**
+     * Generate a thumbnail for an item that does not have one yet, off the main thread.
+     * Called lazily by the Library while the item is visible — never during download or
+     * completion — so completion stays fast and the UI never blocks on extraction.
+     */
+    override suspend fun ensureThumbnail(itemId: String) = withContext(Dispatchers.IO) {
+        val entity = dao.get(itemId) ?: return@withContext
+        if (entity.thumbnailUri != null || !entity.fileAvailable) return@withContext
+        val uri = LazyThumbnailGenerator.generate(context, entity.fileUri, itemId) ?: return@withContext
+        dao.updateThumbnail(itemId, uri)
+    }
 
     override suspend fun addAudioItem(
         fileUri: String,
