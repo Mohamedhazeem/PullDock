@@ -12,6 +12,7 @@ sealed interface DiscoverUiEvent {
     data class SortSelected(val sort: SortOrder) : DiscoverUiEvent
     data class MinSeedersChanged(val value: Int?) : DiscoverUiEvent
     data object Submit : DiscoverUiEvent
+    data object ResetSearch : DiscoverUiEvent
     data object LoadMore : DiscoverUiEvent
     data object Refresh : DiscoverUiEvent
     data class OpenDetails(val result: TorrentSearchResult) : DiscoverUiEvent

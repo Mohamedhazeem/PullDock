@@ -86,6 +86,7 @@ class DiscoverViewModel @Inject constructor(
             is DiscoverUiEvent.SortSelected -> { _state.update { it.copy(sort = event.sort) }; if (lastQuery != null) submit() }
             is DiscoverUiEvent.MinSeedersChanged -> { _state.update { it.copy(minSeeders = event.value) }; if (lastQuery != null) submit() }
             DiscoverUiEvent.Submit -> submit()
+            DiscoverUiEvent.ResetSearch -> resetSearch()
             DiscoverUiEvent.LoadMore -> loadMore()
             DiscoverUiEvent.Refresh -> refresh()
             is DiscoverUiEvent.OpenDetails -> openDetails(event.result)
@@ -115,11 +116,13 @@ class DiscoverViewModel @Inject constructor(
             DiscoverUiEvent.RestoreTorznabDefaults -> viewModelScope.launch { torznabConfig.restoreDefaults() }
             DiscoverUiEvent.ToggleTpb -> viewModelScope.launch { toggleRepo.setTpbEnabled(!_state.value.tpbEnabled) }
             is DiscoverUiEvent.SetApiKey -> credentials.set(event.providerId, event.key)
-            is DiscoverUiEvent.ProviderSelectionChanged -> { providerIds = event.providerIds; _state.update { it.copy(selectedProviderIds = event.providerIds) }; if (lastQuery != null) submit() }
+            is DiscoverUiEvent.ProviderSelectionChanged -> {
+                providerIds = event.providerIds
+                _state.update { it.copy(selectedProviderIds = event.providerIds) }
+            }
             is DiscoverUiEvent.ToggleProvider -> {
                 providerIds = if (event.providerId in providerIds) providerIds - event.providerId else providerIds + event.providerId
                 _state.update { it.copy(selectedProviderIds = providerIds) }
-                submit()
             }
             is DiscoverUiEvent.SizeRangeChanged -> {
                 minSizeBytes = event.minMb?.toLong()?.times(1_000_000L)
@@ -141,6 +144,26 @@ class DiscoverViewModel @Inject constructor(
                 dateTo = event.to?.let(::parseYearEnd)
                 if (lastQuery != null) submit()
             }
+        }
+    }
+
+    /** Clear the active search so the user stays on the search page to search again. */
+    private fun resetSearch() {
+        searchJob?.cancel()
+        lastQuery = null
+        _state.update {
+            it.copy(
+                query = "",
+                overall = OverallSearchState.IDLE,
+                results = emptyList(),
+                perProvider = emptyList(),
+                hasMore = false,
+                details = null,
+                selectedResult = null,
+                detailsLoading = false,
+                detailsError = false,
+                message = null,
+            )
         }
     }
 
@@ -211,8 +234,9 @@ class DiscoverViewModel @Inject constructor(
             } catch (e: Exception) {
                 null
             }
+            val title = result.title
             val source = when (descriptor?.kind) {
-                DescriptorKind.MAGNET -> descriptor.magnetUri
+                DescriptorKind.MAGNET -> withDisplayTitle(descriptor.magnetUri, title)
                 DescriptorKind.TORRENT_FILE -> descriptor.torrentFileRef
                 null -> {
                     // Fallback: a search result that already carries a provider infohash can
@@ -221,7 +245,7 @@ class DiscoverViewModel @Inject constructor(
                     if (result.resultSourceType == com.pulldock.domain.discovery.model.ResultSourceType.MAGNET &&
                         !result.infoHash.isNullOrBlank()
                     ) {
-                        "magnet:?xt=urn:btih:${result.infoHash}"
+                        withDisplayTitle("magnet:?xt=urn:btih:${result.infoHash}", title)
                     } else {
                         null
                     }
@@ -237,6 +261,17 @@ class DiscoverViewModel @Inject constructor(
 
     private fun visible(results: List<TorrentSearchResult>): List<TorrentSearchResult> =
         results.filterNot { it.resultId in hiddenIds }
+
+    /**
+     * Ensure a magnet carries a `dn` (display-name) so the transfer card shows the
+     * search result's title while connecting/queued instead of a generic "Torrent".
+     * Providers that already include `dn` are left untouched.
+     */
+    private fun withDisplayTitle(magnet: String?, title: String?): String? {
+        if (magnet == null) return null
+        if (magnet.contains("dn=", ignoreCase = true) || title.isNullOrBlank()) return magnet
+        return magnet + "&dn=" + java.net.URLEncoder.encode(title, "UTF-8")
+    }
 
     private fun DiscoverUiState.toQuery(): TorrentSearchQuery = TorrentSearchQuery(
         text = query.trim(),

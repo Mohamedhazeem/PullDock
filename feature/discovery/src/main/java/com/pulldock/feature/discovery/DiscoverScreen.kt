@@ -101,6 +101,21 @@ fun DiscoverScreen(
 
     LaunchedEffect(state.overall) { if (state.overall == OverallSearchState.LOADING) listState.scrollToItem(0) }
 
+    // Provider chips are pure selectors: they filter the already-loaded results
+    // client-side (reversible) and never trigger a new network search. Empty
+    // selection means "all providers".
+    val displayedResults = if (state.selectedProviderIds.isEmpty()) {
+        state.results
+    } else {
+        state.results.filter { it.providerId in state.selectedProviderIds }
+    }
+
+    // Back while a search is active clears it (staying on the search page to search
+    // again) instead of leaving Discover for Home. When the search is already empty,
+    // back falls through to the default navigation.
+    val hasActiveSearch = state.overall != OverallSearchState.IDLE || state.query.isNotBlank()
+    BackHandler(enabled = hasActiveSearch) { onEvent(DiscoverUiEvent.ResetSearch) }
+
     Scaffold(modifier = modifier) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
             Row(
@@ -134,12 +149,12 @@ fun DiscoverScreen(
                                 if (state.history.isNotEmpty()) {
                                     SearchHistoryRow(state.history, onRepeat = { onEvent(DiscoverUiEvent.RepeatSearch(it)) }, onClear = { onEvent(DiscoverUiEvent.ClearHistory) })
                                 }
-                                if (state.results.isNotEmpty()) {
-                                    Text("${state.results.size} results", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                if (displayedResults.isNotEmpty()) {
+                                    Text("${displayedResults.size} results", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                             }
                         }
-                        items(state.results, key = { it.resultId }) { result ->
+                        items(displayedResults, key = { it.resultId }) { result ->
                             ResultCard(result, onOpen = { onEvent(DiscoverUiEvent.OpenDetails(result)) }, onAdd = { onEvent(DiscoverUiEvent.AddToPullDock(result)) })
                         }
                         if (state.hasMore) item {

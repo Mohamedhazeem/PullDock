@@ -286,11 +286,65 @@ class DownloadRepositoryImpl @Inject constructor(
         DownloadState.entries.firstOrNull { it.name == value }
 
     /**
-     * Display name before metadata arrives: torrent URIs show the file reference only
-     * (no raw URI with potential query params), magnets a stable label (FR-049).
+     * Display name before metadata arrives. A magnet usually carries a `dn`
+     * (display-name) parameter — the search result's title — so the card shows the
+     * real name while connecting/queued instead of a generic "Torrent" (FR-049).
+     * The engine's metadata replaces this with the authoritative name once it
+     * arrives; the value is sanitized because it is untrusted input.
      */
     private fun sanitizedDisplayName(source: TorrentSource): String = when (source.kind) {
-        com.pulldock.domain.torrent.model.TorrentSource.Kind.MAGNET -> "Torrent"
-        com.pulldock.domain.torrent.model.TorrentSource.Kind.TORRENT_URI -> "Torrent file"
+        com.pulldock.domain.torrent.model.TorrentSource.Kind.MAGNET ->
+            magnetDisplayName(source.value)
+        com.pulldock.domain.torrent.model.TorrentSource.Kind.TORRENT_URI ->
+            torrentFileName(source.value)
+    }
+
+    /**
+     * Best-effort display name for a picked `.torrent` document: the document's
+     * display name (or file name) with the `.torrent` suffix removed, so the card
+     * shows the real file name while queued instead of a generic "Torrent file".
+     */
+    private fun torrentFileName(uri: String): String {
+        val raw = when {
+            uri.startsWith("content://") -> contentDisplayName(android.net.Uri.parse(uri))
+            uri.startsWith("file://") ->
+                runCatching { java.io.File(java.net.URI(uri)).name }.getOrNull()
+            else -> uri.substringAfterLast('/').substringAfterLast('\\')
+        }?.substringBefore('?') ?: return "Torrent file"
+        val base = if (raw.endsWith(".torrent", ignoreCase = true)) raw.dropLast(".torrent".length) else raw
+        return com.pulldock.core.storage.FilenameSanitizer.sanitize(base)
+            .take(MAX_DISPLAY_NAME_LENGTH)
+            .ifBlank { "Torrent file" }
+    }
+
+    /** Resolve a content URI's human-readable display name (OpenableColumns). */
+    private fun contentDisplayName(uri: android.net.Uri): String? {
+        context.contentResolver.query(
+            uri,
+            arrayOf(android.provider.OpenableColumns.DISPLAY_NAME),
+            null,
+            null,
+            null,
+        )?.use { cursor ->
+            if (cursor.moveToFirst()) {
+                val index = cursor.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
+                if (index >= 0) return cursor.getString(index)
+            }
+        }
+        return uri.lastPathSegment
+    }
+
+    /** Extract and sanitize the `dn` query parameter from a magnet URI. */
+    private fun magnetDisplayName(magnet: String): String {
+        val raw = Regex("(?:^|[?&])dn=([^&]*)").find(magnet)?.groupValues?.get(1)
+            ?: return "Torrent"
+        val decoded = runCatching { java.net.URLDecoder.decode(raw, "UTF-8") }.getOrDefault(raw)
+        return com.pulldock.core.storage.FilenameSanitizer.sanitize(decoded)
+            .take(MAX_DISPLAY_NAME_LENGTH)
+            .ifBlank { "Torrent" }
+    }
+
+    private companion object {
+        const val MAX_DISPLAY_NAME_LENGTH = 120
     }
 }
