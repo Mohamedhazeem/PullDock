@@ -83,7 +83,7 @@ class DiscoverViewModel @Inject constructor(
                 _state.update { it.copy(category = event.category) }
                 if (lastQuery != null) submit()
             }
-            is DiscoverUiEvent.SortSelected -> { _state.update { it.copy(sort = event.sort) }; if (lastQuery != null) submit() }
+            is DiscoverUiEvent.SortSelected -> _state.update { it.copy(sort = event.sort) }
             is DiscoverUiEvent.MinSeedersChanged -> { _state.update { it.copy(minSeeders = event.value) }; if (lastQuery != null) submit() }
             DiscoverUiEvent.Submit -> submit()
             DiscoverUiEvent.ResetSearch -> resetSearch()
@@ -135,14 +135,23 @@ class DiscoverViewModel @Inject constructor(
                 if (lastQuery != null) submit()
             }
             is DiscoverUiEvent.FiltersApplied -> {
-                _state.update { it.copy(sort = event.sort, minSeeders = event.minSeeders) }
+                // Filters/sort apply to the already-loaded results client-side (no new
+                // network search). Keep the private filter state so the next explicit
+                // search also respects them.
                 providerIds = event.providerIds
-                _state.update { it.copy(selectedProviderIds = event.providerIds) }
                 minSizeBytes = event.minMb?.toLong()?.times(1_000_000L)
                 maxSizeBytes = event.maxMb?.toLong()?.times(1_000_000L)
                 dateFrom = event.from?.let(::parseYearStart)
                 dateTo = event.to?.let(::parseYearEnd)
-                if (lastQuery != null) submit()
+                _state.update {
+                    it.copy(
+                        sort = event.sort,
+                        minSeeders = event.minSeeders,
+                        selectedProviderIds = event.providerIds,
+                        dateFrom = dateFrom,
+                        dateTo = dateTo,
+                    )
+                }
             }
         }
     }

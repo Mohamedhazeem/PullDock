@@ -8,6 +8,7 @@ import com.pulldock.domain.discovery.model.SearchHistoryEntry
 import com.pulldock.domain.discovery.model.SortOrder
 import com.pulldock.domain.discovery.model.TorrentResultDetails
 import com.pulldock.domain.discovery.model.TorrentSearchResult
+import java.time.Instant
 
 /** Immutable UI state for Discover (unidirectional data flow). */
 data class DiscoverUiState(
@@ -15,6 +16,8 @@ data class DiscoverUiState(
     val category: SearchCategory = SearchCategory.ALL,
     val sort: SortOrder = SortOrder.RELEVANCE,
     val minSeeders: Int? = null,
+    val dateFrom: Instant? = null,
+    val dateTo: Instant? = null,
     val overall: OverallSearchState = OverallSearchState.IDLE,
     val results: List<TorrentSearchResult> = emptyList(),
     val perProvider: List<ProviderStatus> = emptyList(),

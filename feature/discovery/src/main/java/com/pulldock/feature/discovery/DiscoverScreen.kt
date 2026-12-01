@@ -54,6 +54,9 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.pulldock.core.designsystem.theme.LocalPdTokens
 import com.pulldock.domain.discovery.model.OverallSearchState
 import com.pulldock.domain.discovery.model.SearchCategory
+import com.pulldock.domain.discovery.model.SortOrder
+import com.pulldock.domain.discovery.model.TorrentSearchResult
+import java.time.Instant
 import com.pulldock.feature.discovery.components.ProviderStatusRow
 import com.pulldock.feature.discovery.components.ResultCard
 import com.pulldock.feature.discovery.details.ResultDetailsScreen
@@ -101,13 +104,29 @@ fun DiscoverScreen(
 
     LaunchedEffect(state.overall) { if (state.overall == OverallSearchState.LOADING) listState.scrollToItem(0) }
 
-    // Provider chips are pure selectors: they filter the already-loaded results
-    // client-side (reversible) and never trigger a new network search. Empty
-    // selection means "all providers".
-    val displayedResults = if (state.selectedProviderIds.isEmpty()) {
+    // Provider chips, sort and the filter sheet all apply to the already-loaded
+    // results client-side (reversible) and never trigger a new network search.
+    // Empty provider selection means "all providers".
+    val displayedResults = remember(
+        state.results,
+        state.selectedProviderIds,
+        state.minSeeders,
+        state.dateFrom,
+        state.dateTo,
+        state.sort,
+    ) {
         state.results
-    } else {
-        state.results.filter { it.providerId in state.selectedProviderIds }
+            .filter { state.selectedProviderIds.isEmpty() || it.providerId in state.selectedProviderIds }
+            .filter { state.minSeeders == null || (it.seeders ?: 0) >= (state.minSeeders ?: 0) }
+            .filter { item ->
+                val from = state.dateFrom
+                from == null || (item.publishedAt?.let { !it.isBefore(from) } ?: false)
+            }
+            .filter { item ->
+                val to = state.dateTo
+                to == null || (item.publishedAt?.let { !it.isAfter(to) } ?: false)
+            }
+            .sortedWith(discoverySort(state.sort))
     }
 
     // Back while a search is active clears it (staying on the search page to search
@@ -244,3 +263,15 @@ private fun CenterState(
 }
 
 private fun SearchCategory.label(): String = name.lowercase().replace('_', ' ').replaceFirstChar { it.uppercase() }
+
+/**
+ * Client-side ordering for the loaded results. RELEVANCE keeps the provider's
+ * original order (stable); the rest sort by the relevant field, nulls last.
+ */
+private fun discoverySort(sort: SortOrder): Comparator<TorrentSearchResult> = when (sort) {
+    SortOrder.RELEVANCE -> Comparator { _, _ -> 0 }
+    SortOrder.SEEDERS -> compareByDescending { it.seeders ?: -1 }
+    SortOrder.NEWEST -> compareByDescending { it.publishedAt ?: Instant.MIN }
+    SortOrder.LARGEST -> compareByDescending { it.sizeBytes ?: -1L }
+    SortOrder.SMALLEST -> compareBy { it.sizeBytes ?: Long.MAX_VALUE }
+}
