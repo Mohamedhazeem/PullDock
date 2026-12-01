@@ -37,6 +37,9 @@ interface LibraryItemDao {
     @Query("UPDATE library_item SET fileAvailable = :available WHERE id = :id")
     suspend fun setAvailable(id: String, available: Boolean)
 
+    @Query("UPDATE library_item SET fileUri = :fileUri, fileAvailable = :available WHERE id = :id")
+    suspend fun updateUri(id: String, fileUri: String, available: Boolean)
+
     @Query("DELETE FROM library_item WHERE id = :id")
     suspend fun delete(id: String)
 

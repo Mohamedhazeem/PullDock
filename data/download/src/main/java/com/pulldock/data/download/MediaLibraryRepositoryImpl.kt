@@ -4,6 +4,7 @@ import android.content.Context
 import com.pulldock.core.database.dao.LibraryItemDao
 import com.pulldock.core.database.entity.LibraryItemEntity
 import com.pulldock.core.model.DownloadType
+import com.pulldock.core.storage.DownloadRootResolver
 import com.pulldock.core.model.MediaKind
 import com.pulldock.core.model.mediaKindOf
 import com.pulldock.domain.download.model.DownloadTask
@@ -15,6 +16,7 @@ import com.pulldock.domain.download.repository.LibrarySort
 import com.pulldock.domain.download.repository.MediaLibraryRepository
 import com.pulldock.domain.download.repository.ReconcileReport
 import dagger.hilt.android.qualifiers.ApplicationContext
+import java.io.File
 import java.time.Instant
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -105,18 +107,56 @@ class MediaLibraryRepositoryImpl @Inject constructor(
         )
     }
 
-    /** Marks records whose file no longer exists; never deletes them (FR-043). */
+    /**
+     * Marks records whose file no longer exists; never deletes them (FR-043).
+     *
+     * Before giving up on a missing file, try to relocate it: the user may have
+     * moved downloads (e.g. out of a legacy `/PullDock/Downloads` sub-folder into
+     * the `/PullDock` root). If a file with the same name (and, when known, the
+     * same size) exists anywhere under the download root, the stored URI is updated
+     * and the item becomes available again instead of showing as unavailable.
+     */
     override suspend fun reconcile(): ReconcileReport {
         val items = dao.observeAll().first().map(::toDomain)
+        val index = buildFileIndex(DownloadRootResolver.root(context))
         var missing = 0
         var ok = 0
         items.forEach { item ->
-            val available = UriFileOps.exists(context, item.fileUri)
-            if (item.fileAvailable != available) dao.setAvailable(item.id, available)
-            if (available) ok++ else missing++
+            if (UriFileOps.exists(context, item.fileUri)) {
+                if (!item.fileAvailable) dao.setAvailable(item.id, true)
+                ok++
+                return@forEach
+            }
+            val relocated = index[fileName(item.fileUri)]
+                ?.takeIf { it.isFile && (item.sizeBytes == null || it.length() == item.sizeBytes) }
+                ?: index[fileName(item.fileUri)]?.takeIf { it.isFile }
+            if (relocated != null) {
+                dao.updateUri(item.id, relocated.toURI().toString(), true)
+                ok++
+            } else {
+                if (item.fileAvailable) dao.setAvailable(item.id, false)
+                missing++
+            }
         }
         return ReconcileReport(missing = missing, orphaned = 0, ok = ok)
     }
+
+    /** First file by name under the download root (shallowest match wins). */
+    private fun buildFileIndex(root: File): Map<String, File> {
+        val map = HashMap<String, File>()
+        runCatching {
+            root.walkTopDown().forEach { file ->
+                if (file.isFile) map.putIfAbsent(file.name, file)
+            }
+        }
+        return map
+    }
+
+    private fun fileName(uri: String): String = when {
+        uri.startsWith("file://") ->
+            runCatching { java.io.File(java.net.URI(uri)).name }.getOrNull()
+        else -> uri.substringAfterLast('/').substringAfterLast('\\')
+    } ?: ""
 
     override suspend fun delete(itemId: String, deleteFile: Boolean) {
         val item = dao.get(itemId) ?: return

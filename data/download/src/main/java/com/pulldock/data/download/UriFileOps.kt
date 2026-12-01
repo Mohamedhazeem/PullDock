@@ -22,7 +22,10 @@ internal object UriFileOps {
         when (uri.scheme) {
             "file" -> File(uri.path ?: return false).exists()
             "content" -> context.contentResolver.openAssetFileDescriptor(uri, "r")?.use { true } ?: false
-            else -> false
+            // No scheme: a raw filesystem path (FileFinalizer stores target.path, not a
+            // file:// URI). Treat it as a plain file so library items are not always
+            // reported unavailable.
+            else -> File(uriString).exists()
         }
     } catch (_: Exception) {
         false
@@ -33,7 +36,7 @@ internal object UriFileOps {
         when (uri.scheme) {
             "file" -> File(uri.path ?: return false).delete()
             "content" -> android.provider.DocumentsContract.deleteDocument(context.contentResolver, uri)
-            else -> false
+            else -> File(uriString).delete()
         }
     } catch (_: Exception) {
         false
